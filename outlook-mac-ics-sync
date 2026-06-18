@@ -1,0 +1,5 @@
+#!/bin/bash
+# Wrapper invoked by launchd. Pins to Homebrew Node so we don't depend on fnm shells.
+set -euo pipefail
+cd "$(dirname "$0")"
+exec /opt/homebrew/bin/node --no-warnings=ExperimentalWarning ./sync.mjs "$@"

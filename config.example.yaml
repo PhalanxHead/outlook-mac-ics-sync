@@ -1,0 +1,246 @@
+# outlook-mac-ics-sync — example configuration
+# -----------------------------------------------------------------------------
+# Copy this file to `config.yaml` (same directory) and edit. Re-run sync after
+# changing. YAML comments start with `#` and are preserved on hand-edit.
+
+# Global dry-run toggle. When true, the script logs intended changes but makes
+# no calls to Outlook and writes nothing to state.db. Useful for previewing.
+dryRun: false
+
+# Where this config's state database lives. Tracks which events we've already
+# pushed so the next sync can diff intelligently. Optional — when omitted,
+# defaults to `state.db` next to sync.mjs (the legacy location).
+#
+# Relative paths are resolved against THIS config file's directory, so:
+#   statePath: state.db        -> <config dir>/state.db
+#   statePath: ../shared.db    -> sibling-dir/shared.db
+#   statePath: ~/.outlook.db   -> $HOME/.outlook.db   (tilde is expanded)
+#   statePath: /var/lib/o.db   -> exactly that
+# `cleanup` and `diagnose` honour this too when invoked with the same
+# `--config` flag, so they always operate on the right DB.
+# statePath: state.db
+
+# One entry per ICS feed -> Outlook calendar mapping. You can add as many as
+# you like; each is processed independently and tracked separately in state.db
+# (so the same UID showing up in two feeds won't collide).
+calendars:
+  - # Friendly identifier for this job. Used as the `job_id` in state.db, and
+    # in log lines. Must be unique across the file. [a-z0-9-_] recommended.
+    name: personal-home
+
+    # The ICS subscription URL to pull from. Treat as a secret — anyone with
+    # this URL can read your calendar. `chmod 600 config.yaml` after editing.
+    icsUrl: "https://your-fastmail-ics-url-here.ics"
+
+    # The numeric ID of the Outlook calendar to write to. Find it by running:
+    #   npm run calendars
+    # Then copy the number from the ID column. Targeting by ID is much more
+    # reliable than by name (names like "Calendar" are not unique).
+    calendarId: 125
+
+    # What appears as the event title in Outlook. Coworkers will see this.
+    # Keep it vague — your actual ICS event titles are NOT copied across.
+    subjectTemplate: "Personal: busy"
+
+    # Free/busy status seen by coworkers when they look at your availability.
+    # One of: busy | tentative | free | outofoffice | workingelsewhere
+    showAs: busy
+
+    # When true, the event is marked Private in Outlook (title hidden from most
+    # delegate/shared views). Recommended.
+    private: true
+
+    # How long before the event Outlook should pop a reminder. Three shapes:
+    #   reminderMinutes: 30      → reminder 30 minutes before start
+    #   reminderMinutes: false   → suppress the reminder entirely
+    #   (omit / null)            → use Outlook's per-user default (typically 15)
+    # For all-day events, "start" is midnight on the event day — so e.g.
+    # reminderMinutes: 480 fires at 4pm the day before (16h after midnight ago).
+    # Only applied on event creation; existing events keep whatever they have
+    # (mirrors the existing showAs/private/body behaviour).
+    # reminderMinutes: 30
+
+    # How far in the past / future to keep in sync (days). Events outside the
+    # window are ignored; events that fall out of the window over time get
+    # forgotten without being deleted from Outlook (set wider if you mind).
+    syncWindowDaysPast: 1
+    syncWindowDaysFuture: 60
+
+    # String injected into the event body so you can identify sync-managed
+    # events later (Outlook search → this marker → bulk delete if ever needed).
+    # No reason to change unless you have multiple sync tools fighting.
+    marker: "[ics-sync]"
+
+    # When true (default), the script checks each managed event in Outlook
+    # before updating or deleting it. If the start/end/all-day/subject in
+    # Outlook differs from what the script last wrote, the script assumes
+    # YOU edited it and leaves it alone:
+    #   - On update: skip (logged as `userEdited`).
+    #   - On delete (i.e. the ICS event went away): leave the Outlook event
+    #     in place and forget about it (logged as `releasedToUser`). It is
+    #     now yours to manage manually.
+    # Set to false to make the script always overwrite — useful for jobs you
+    # never want to hand-edit.
+    respectUserEdits: true
+
+    # Optional buffer time added around each synced event, e.g. to block out
+    # travel time so coworkers can't book you 1 minute after a doctor visit.
+    # Buffer is added on top of the ICS event's own start/end before pushing
+    # to Outlook. Per-job defaults, with optional per-summary regex rules.
+    buffer:
+      # Applied to every event in this feed unless a rule below overrides.
+      defaultBeforeMinutes: 0
+      defaultAfterMinutes: 0
+
+      # Optional ordered list of overrides. First matching rule wins. The
+      # `match` field is a JavaScript regex tested against the ICS event's
+      # SUMMARY field. For case-insensitive matching either prefix with the
+      # common `(?i)` flag group (auto-translated) or set `matchFlags: "i"`.
+      # Each rule may override beforeMinutes, afterMinutes, subjectTemplate,
+      # and/or showAs (same accepted values as the job-level showAs) for
+      # matching events.
+      rules:
+        - match: "(?i)doctor|dentist|gp|appointment|specialist"
+          beforeMinutes: 60
+          afterMinutes: 60
+          subjectTemplate: "Personal: busy (incl. travel)"
+          showAs: outofoffice
+        - match: "flight|airport"
+          matchFlags: "i"
+          beforeMinutes: 120
+          afterMinutes: 30
+
+    # Optional filter to keep social/personal stuff off your work calendar.
+    # Filters are evaluated against the SOURCE event (before any buffer
+    # padding), using your Mac's local timezone. Filtered events show up
+    # in the end-of-run table as `filtered (...)` so you can verify what's
+    # being dropped — they never reach state.db or Outlook.
+    filter:
+      # Drop events whose start lands on these weekdays. Same syntax as
+      # routines.schedule.days: mon/tue/.../sun, ISO numbers 1..7,
+      # or shortcuts weekdays / weekends / daily. Most common: "weekends".
+      # Omit (or set to null) to disable.
+      skipDays: weekends
+
+      # Drop events whose start time-of-day is outside this window.
+      # All-day events are NOT affected — an "OOO sick day" matters
+      # regardless of clock time. Omit to disable.
+      workHours:
+        start: "08:00"
+        end:   "20:00"
+
+      # Drop events whose SUMMARY (title) matches any of these regexes. Each
+      # entry is a JS regex source string; a leading "(?i)" / "(?im)" group
+      # is accepted as inline flags (same as buffer.rules.match). Use this
+      # to hide reminders like "Pay Day!" or "Rent Due" that you don't want
+      # bleeding into your work calendar. Omit (or leave empty) to disable.
+      skipSummariesMatching:
+        - "(?i)pay day"
+        - "(?i)rent due"
+
+  # --- Example second job (uncomment + customise) ---------------------------
+  # - name: kids-school
+  #   icsUrl: "https://school.example/feed.ics"
+  #   calendarId: 125
+  #   subjectTemplate: "Family"
+  #   showAs: tentative
+  #   private: true
+  #   syncWindowDaysPast: 1
+  #   syncWindowDaysFuture: 90
+  #   marker: "[ics-sync]"
+  #   respectUserEdits: true
+  #   buffer:
+  #     defaultBeforeMinutes: 0
+  #     defaultAfterMinutes: 0
+
+# Recurring "routine" blocks generated on a fixed weekly schedule rather than
+# pulled from an ICS feed. Useful for things like a daily lunch block, a
+# weekly focus afternoon, or end-of-day wind-down. Each routine creates one
+# event per matching day within the sync window.
+#
+# Names must be unique across both `calendars:` and `routines:`.
+# Routines are subject to the same `respectUserEdits` protection — if you
+# move or extend the Tuesday lunch in Outlook, future syncs won't undo that.
+# If you delete a routine event in Outlook, it stays deleted (the script
+# notices the missing event and forgets about it rather than recreating it).
+routines:
+  - # Friendly identifier. Used as `job_id` in state.db. Must be unique
+    # across the whole config file (including the `calendars:` list).
+    name: lunch-block
+
+    # The Outlook calendar to write to — same `npm run calendars` lookup as
+    # for an ICS job.
+    calendarId: 125
+
+    # What appears as the event title in Outlook.
+    subjectTemplate: "Lunch (OOO)"
+
+    # Free/busy status. For lunch you might want "outofoffice" so coworkers
+    # see it clearly; for a focus block try "busy" or "tentative".
+    showAs: outofoffice
+
+    # When true, marks the event Private. For lunch you may prefer false so
+    # the title is visible to delegates.
+    private: false
+
+    # Window controls how far back/forward to materialise events. Past
+    # events outside the window are forgotten (without being deleted from
+    # Outlook). Make `syncWindowDaysFuture` long enough to cover the lead
+    # time coworkers typically book against you.
+    syncWindowDaysPast: 1
+    syncWindowDaysFuture: 60
+
+    # Marker injected into the event body (same purpose as for ICS jobs).
+    marker: "[ics-sync]"
+
+    # Respect manual edits in Outlook (same as for ICS jobs). Recommended.
+    respectUserEdits: true
+
+    # The actual schedule. Days can be any mix of:
+    #   - 3-letter abbreviations: mon, tue, wed, thu, fri, sat, sun
+    #   - Full names:             monday, tuesday, ...
+    #   - ISO numbers:            1 (Mon) .. 7 (Sun)
+    #   - Shortcuts:              weekdays | weekends | daily
+    #
+    # Time mode — pick one:
+    #   (a) Timed: set startTime + endTime as "HH:MM" in your Mac's local
+    #       timezone. endTime must be after startTime (cross-midnight not
+    #       supported).
+    #   (b) All-day: set `allDay: true` and omit startTime/endTime.
+    #
+    # Recurrence cadence (optional):
+    #   intervalWeeks: 1   (default — every week on the listed days)
+    #   intervalWeeks: 2   (every other week, i.e. "every second Tuesday")
+    #   intervalWeeks: 3   (every third week, etc.)
+    # When intervalWeeks > 1, `anchorDate` is REQUIRED — pick any date
+    # (YYYY-MM-DD) that falls in an "on" week. ISO weeks (Mon-Sun) are used
+    # to compute parity, in your Mac's local timezone.
+    schedule:
+      days: weekdays
+      startTime: "12:30"
+      endTime:   "13:30"
+
+  # --- Example: every second Tuesday, all-day OOO --------------------------
+  # - name: biweekly-allhands
+  #   calendarId: 125
+  #   subjectTemplate: "All-hands (OOO)"
+  #   showAs: outofoffice
+  #   private: false
+  #   syncWindowDaysFuture: 90
+  #   schedule:
+  #     days: [tue]
+  #     allDay: true
+  #     intervalWeeks: 2
+  #     anchorDate: "2026-06-09"   # any Tuesday (or any date in an "on" week)
+
+  # --- Example: weekly focus block -----------------------------------------
+  # - name: friday-focus
+  #   calendarId: 125
+  #   subjectTemplate: "Focus block"
+  #   showAs: busy
+  #   private: true
+  #   syncWindowDaysFuture: 90
+  #   schedule:
+  #     days: [fri]
+  #     startTime: "14:00"
+  #     endTime:   "17:00"

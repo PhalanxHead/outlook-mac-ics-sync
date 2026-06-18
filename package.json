@@ -1,0 +1,37 @@
+{
+  "name": "outlook-mac-ics-sync",
+  "version": "1.0.0",
+  "description": "Mirror ICS calendar subscriptions into Outlook for Mac as private busy blocks, driven by AppleScript. No Microsoft Graph, no admin approval — just a launchd agent.",
+  "author": "Luka Hedt (https://github.com/PhalanxHead)",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "sync.mjs",
+  "keywords": ["outlook", "macos", "calendar", "ics", "applescript", "launchd"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PhalanxHead/outlook-mac-ics-sync.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PhalanxHead/outlook-mac-ics-sync/issues"
+  },
+  "homepage": "https://github.com/PhalanxHead/outlook-mac-ics-sync#readme",
+  "scripts": {
+    "sync": "node sync.mjs",
+    "sync:dry": "node sync.mjs --dry-run --verbose",
+    "calendars": "node list-calendars.mjs",
+    "cleanup": "node cleanup.mjs",
+    "diagnose": "node diagnose.mjs",
+    "test": "NODE_OPTIONS=--no-warnings=ExperimentalWarning vitest run",
+    "test:watch": "NODE_OPTIONS=--no-warnings=ExperimentalWarning vitest"
+  },
+  "dependencies": {
+    "node-ical": "^0.26.1",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.9"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  }
+}

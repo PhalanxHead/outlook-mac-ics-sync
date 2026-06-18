@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  ============================================================================
+  outlook-mac-ics-sync — LaunchAgent template
+  https://github.com/PhalanxHead/outlook-mac-ics-sync
+  ============================================================================
+
+  Install (one-shot, from inside the repo dir):
+    DEV_ID="$(git config github.user || echo $(whoami))"
+    LABEL="io.github.$DEV_ID.outlook-mac-ics-sync"
+    sed "s|__INSTALL_DIR__|$PWD|g; s|__LABEL__|$LABEL|g" example.plist \
+      > "$HOME/Library/LaunchAgents/$LABEL.plist"
+    launchctl load "$HOME/Library/LaunchAgents/$LABEL.plist"
+
+  The Label is what shows up in `launchctl list`, Console.app, and
+  `log show --predicate 'subsystem == "<label>"'`. Reverse-DNS using a
+  namespace you actually control (your GitHub user, your domain) is the
+  convention — it identifies the developer without forging anything.
+  Don't use com.apple.* or com.microsoft.* — those are reserved.
+
+  Update cadence / paths:
+    Edit the installed plist (in ~/Library/LaunchAgents/), then
+      launchctl unload <path> && launchctl load <path>
+    launchd only re-reads a plist at load time, so a plain edit is ignored
+    until you cycle it.
+
+  Uninstall:
+    launchctl unload "$HOME/Library/LaunchAgents/<label>.plist"
+    rm           "$HOME/Library/LaunchAgents/<label>.plist"
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>__LABEL__</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__INSTALL_DIR__/outlook-mac-ics-sync</string>
+    </array>
+
+    <!-- 30 minutes between runs. macOS coalesces ticks if asleep. -->
+    <key>StartInterval</key>
+    <integer>1800</integer>
+
+    <!-- Also run once when the agent loads (typically at login). -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- launchd captures stdout/stderr to these files. sync.mjs also writes
+         its own structured log to sync.log next to the script. -->
+    <key>StandardOutPath</key>
+    <string>__INSTALL_DIR__/launchd.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>__INSTALL_DIR__/launchd.err.log</string>
+
+    <!-- launchd starts processes with an empty environment. Give Node a PATH
+         so /usr/bin/env and similar can find it. run.sh additionally pins to
+         an absolute path for Node itself. -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <!-- Hint to the macOS scheduler that we're low priority. -->
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>
+

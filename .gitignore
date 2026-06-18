@@ -1,0 +1,54 @@
+# --- Personal/secret data -----------------------------------------------
+# Your real config contains your private Fastmail ICS subscription URL.
+# Only the example file is committed.
+config.yaml
+config.yml
+config.json
+config.local.*
+
+# --- Runtime state ------------------------------------------------------
+# SQLite DB + WAL/SHM sidecars. Pure local state; never share.
+state.db
+state.db-journal
+state.db-shm
+state.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# --- Logs ---------------------------------------------------------------
+*.log
+logs/
+
+# --- Node ---------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- Editor / OS junk ---------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Env / secrets ------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Test output --------------------------------------------------------
+coverage/
+
+# --- Scratch / temp -----------------------------------------------------
+tmp/
+.tmp/
+*.tmp
+*.bak
+.scratch/
